@@ -1,0 +1,32 @@
+{
+ "_om": "Kilder til 'Hvem kører'. type: rss (RSS/Atom), sitemap (artikler fundet via sitemap), bluesky (en kontos opslag). Tilføj eller fjern frit; fetch_news.py læser listen.",
+ "days_back": 21,
+ "sources": [
+  {"name": "Feltet.dk",       "lang": "da", "type": "rss",     "url": "https://www.feltet.dk/rss"},
+  {"name": "DR Sporten",      "lang": "da", "type": "rss",     "url": "https://www.dr.dk/nyheder/service/feeds/sporten"},
+  {"name": "Wielerflits NL",  "lang": "nl", "type": "rss",     "url": "https://www.wielerflits.nl/feed/"},
+  {"name": "Wielerflits BE",  "lang": "nl", "type": "rss",     "url": "https://www.wielerflits.be/feed/"},
+  {"name": "Sporza",          "lang": "nl", "type": "rss",     "url": "https://sporza.be/nl/categorie/wielrennen.rss.xml"},
+  {"name": "Het Nieuwsblad",  "lang": "nl", "type": "rss",     "url": "https://www.nieuwsblad.be/rss"},
+  {"name": "HLN",             "lang": "nl", "type": "rss",     "url": "https://www.hln.be/wielrennen/rss.xml"},
+  {"name": "CyclingUpToDate", "lang": "en", "type": "sitemap", "url": "https://www.cyclinguptodate.com/sitemap.xml", "path_filter": "/cycling/"},
+  {"name": "Cyclingnews",     "lang": "en", "type": "rss",     "url": "https://www.cyclingnews.com/feeds.xml"},
+  {"name": "Cycling Weekly",  "lang": "en", "type": "rss",     "url": "https://www.cyclingweekly.com/feeds.xml"},
+  {"name": "Velo",            "lang": "en", "type": "rss",     "url": "https://www.velonews.com/feed/"},
+  {"name": "Tuttobiciweb",    "lang": "it", "type": "rss",     "url": "https://www.tuttobiciweb.it/rss.php"},
+  {"name": "Bluesky: Wielerflits",        "lang": "nl", "type": "bluesky", "handle": "wielerflits.bsky.social"},
+  {"name": "Bluesky: Sporza",             "lang": "nl", "type": "bluesky", "handle": "sporza.be"},
+  {"name": "Bluesky: Het is koers",       "lang": "nl", "type": "bluesky", "handle": "hetiskoers.bsky.social"},
+  {"name": "Bluesky: Youri IJnsen",       "lang": "nl", "type": "bluesky", "handle": "ijnsen.bsky.social"},
+  {"name": "Bluesky: Raymond Kerckhoffs", "lang": "nl", "type": "bluesky", "handle": "raymondkerckhoffs.bsky.social"},
+  {"name": "Bluesky: Bart Aerts",         "lang": "nl", "type": "bluesky", "handle": "bartaerts.bsky.social"},
+  {"name": "Bluesky: Cyclingnews",        "lang": "en", "type": "bluesky", "handle": "cyclingnews.com"},
+  {"name": "Bluesky: Sadhbh O'Shea",      "lang": "en", "type": "bluesky", "handle": "sadhbhos.bsky.social"},
+  {"name": "Bluesky: Eurosport Cykling",  "lang": "da", "type": "bluesky", "handle": "eurosportcykling.bsky.social"},
+  {"name": "Bluesky: Visma | Lease a Bike","lang": "en", "type": "bluesky", "handle": "teamvismaleaseabike.com"},
+  {"name": "Bluesky: Lidl-Trek",          "lang": "en", "type": "bluesky", "handle": "lidltrek.bsky.social"},
+  {"name": "Bluesky: Soudal Quick-Step",  "lang": "en", "type": "bluesky", "handle": "soudalquickstep.bsky.social"},
+  {"name": "Bluesky: Alpecin-Premier Tech","lang": "en", "type": "bluesky", "handle": "alpecinpt.bsky.social"},
+  {"name": "Bluesky: Erlend Blikra",      "lang": "no", "type": "bluesky", "handle": "erlendblikra.bsky.social"}
+ ]
+}

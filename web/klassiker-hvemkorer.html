@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="da" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hvem kører · Klassikerbord</title>
+<link rel="stylesheet" href="klassiker.css">
+<style>
+  .status{font-size:.8rem;color:var(--ink-2);margin:0 0 12px}
+  #hkTbl td.r{text-align:center;min-width:46px;font-size:.85rem}
+  #hkTbl td.r .c1{opacity:.45} #hkTbl td.r .c2{opacity:.8} #hkTbl td.r .grp{opacity:.4;font-size:.7rem}
+  #hkTbl tr.main td{cursor:pointer}
+  #hkTbl tr.main:hover td{background:var(--card)}
+  #hkTbl tr.det td{background:var(--card);white-space:normal;text-align:left}
+  .cl{border-top:1px solid var(--border);padding:8px 0;font-size:.8rem}
+  .cl:first-child{border-top:0}
+  .cl .q{color:var(--ink-2);font-style:italic;margin:3px 0}
+  .cl a{color:var(--info)}
+  .badge{display:inline-block;font-size:.62rem;font-weight:800;border-radius:5px;padding:1px 6px;margin-right:4px;text-transform:uppercase;letter-spacing:.03em}
+  .b3{background:rgba(60,201,138,.18);color:var(--good)} .b2{background:rgba(90,168,240,.18);color:var(--info)}
+  .b1{background:rgba(255,176,32,.16);color:var(--warn)} .bk{background:var(--accent-soft);color:var(--accent)}
+  .feed .cl{padding:9px 0}
+  .up{color:var(--good);font-weight:700} .down{color:var(--bad);font-weight:700}
+  h3.s{margin:26px 0 6px}
+  .legend{font-size:.74rem;color:var(--muted);margin:6px 0 0}
+</style>
+</head>
+<body>
+<div class="dash-topbar"><div class="dash-topbar-inner">
+  <a href="klassiker.html" class="dash-logo">🦁 Klassikerbord<small id="gameName">Klassiker Manager</small></a>
+  <nav class="page-nav" id="mainNav"></nav>
+</div></div>
+<div class="tabs"><div class="tabs-in">
+  <a class="tab" href="klassiker.html#loeb">Løb &amp; blokke</a>
+  <a class="tab" href="klassiker.html#plan">Planlægger</a>
+  <a class="tab" href="klassiker.html#optakt">Optakt-konsol</a>
+  <a class="tab" href="klassiker.html#duel">Holdduel</a>
+  <a class="tab" href="klassiker.html#point">Pointoversigt</a>
+  <span class="tabsep" aria-hidden="true"></span>
+  <a class="tab" href="klassiker-hvemkorer.html" aria-selected="true">Hvem kører</a>
+  <a class="tab" href="klassiker-startlister.html">Startlister</a>
+  <a class="tab" href="klassiker-historik.html">Rytterhistorik</a>
+</div></div>
+
+<main class="wide">
+  <div class="eyebrow">Meldinger fra medier, hold og ryttere</div>
+  <h2 class="sec">Hvem kører?</h2>
+  <p class="sec-sub">Hvad nyhederne siger om rytternes forårsprogram, samlet fra bl.a. Feltet, Wielerflits, Sporza, HLN,
+    Cyclingnews, CyclingUpToDate og Bluesky (medier, journalister, hold og ryttere). Opdateres med den daglige kørsel.
+    <b>Klik en rytter</b> for at se hver melding med citat og link. Sikkerheden er
+    <span class="badge b3">Bekræftet</span> (officielt/udtaget), <span class="badge b2">Plan / udtalt</span>
+    (program, mål, rytterens egne ord) eller <span class="badge b1">Forventet / rygte</span>, og
+    <span class="badge bk">Tjekket</span> er meldinger, der er gennemgået i hånden. Rolle og sikkerhed står kun,
+    hvis teksten siger det. Meldingerne findes automatisk og kan tage fejl, så citatet er altid med.</p>
+  <div class="status" id="status">Henter…</div>
+
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="Søg rytter…">
+    <span id="cats"></span>
+    <label class="note">Løb <select id="race"><option value="">alle</option></select></label>
+    <label class="note">Mindst <select id="minc"><option value="1">alle meldinger</option><option value="2">plan / udtalt</option><option value="3">bekræftet</option></select></label>
+    <span class="sp"></span><span class="note" id="nShown"></span>
+  </div>
+  <div class="scroll" style="max-height:70vh"><table class="grid" id="hkTbl"></table></div>
+  <p class="legend">✅ kører · ❌ kører ikke · <span style="opacity:.45">✓</span> svag melding (rygte, eller kun "brostensklassikerne"/"Ardennerne" uden løbsnavn) · tom = intet fundet</p>
+
+  <h3 class="s">Seneste meldinger</h3>
+  <div class="card feed" id="feed"></div>
+
+  <h3 class="s">Andre managere: popularitet og tendens</h3>
+  <p class="sec-sub" id="mkSub"></p>
+  <div class="toolbar"><input type="search" id="mq" placeholder="Søg rytter…"><span class="sp"></span><span class="note" id="mShown"></span></div>
+  <div class="scroll" style="max-height:60vh"><table class="grid" id="mkTbl"></table></div>
+</main>
+
+<script src="nav.js"></script>
+<script src="klassiker-common.js"></script>
+<script>
+(function () {
+  var $ = KM.$, esc = KM.esc, N = null, MK = null, cats = { 1: 1, 2: 1, 3: 1, 4: 1, 0: 1 }, open = {};
+  var CL = { 3: 'b3', 2: 'b2', 1: 'b1' };
+  function dk(iso) { if (!iso) return ''; var d = new Date(iso); return d.toLocaleDateString('da-DK', { day: 'numeric', month: 'short' }); }
+
+  Promise.all([KM.load(),
+    fetch('data/klassiker_news.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+    fetch('data/klassiker_market.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+  ]).then(function (a) {
+    N = a[1] || { claims: [], sources: [] }; MK = a[2];
+    $('gameName').textContent = KM.D.game;
+    $('race').innerHTML += KM.races.map(function (r, i) { return '<option value="' + i + '">' + esc(r.short) + '</option>'; }).join('');
+    $('cats').innerHTML = [1, 2, 3, 4, 0].map(function (c) { return '<button class="chip" aria-pressed="true" data-c="' + c + '">' + (c ? 'Kat ' + c : 'uden kat.') + '</button>'; }).join(' ');
+    $('cats').querySelectorAll('.chip').forEach(function (b) {
+      b.addEventListener('click', function () { var c = b.dataset.c; cats[c] = cats[c] ? 0 : 1; b.setAttribute('aria-pressed', !!cats[c]); draw(); });
+    });
+    ['q', 'race', 'minc'].forEach(function (id) { $(id).addEventListener(id === 'q' ? 'input' : 'change', draw); });
+    $('mq').addEventListener('input', drawMarket);
+    $('status').innerHTML = (N.claims.length ? '<b>' + N.claims.length + '</b> meldinger om <b>' + new Set(N.claims.map(function (c) { return c.rider; })).size +
+      '</b> ryttere fra ' + N.sources.length + ' kilder.' : 'Ingen meldinger endnu.') + ' Nyheder hentet ' + esc(N.news_updated || '–') + '.';
+    draw(); feed(); drawMarket();
+  });
+
+  // Én række pr. rytter. For hvert løb vinder den nyeste melding der nævner løbet
+  // (tjekkede først); grupper ("brostensklassikerne") giver kun et svagt ✓.
+  function perRider() {
+    var by = {};
+    N.claims.slice().sort(function (a, b) {
+      return (b.checked - a.checked) || String(b.published || '').localeCompare(String(a.published || '')) || b.certainty - a.certainty;
+    }).forEach(function (c) {
+      var r = by[c.rider] = by[c.rider] || { id: c.rider, claims: [], race: {}, role: null, cert: 0, last: '' };
+      r.claims.push(c);
+      r.cert = Math.max(r.cert, c.checked ? 4 : c.certainty);
+      if (!r.role && c.role) r.role = c.role;
+      if ((c.published || '') > r.last) r.last = c.published || '';
+      KM.races.forEach(function (rc, i) {
+        if (r.race[i] && r.race[i].explicit) return;
+        if ((c.yes || []).indexOf(rc.slug) !== -1) r.race[i] = { v: 1, cert: c.certainty, explicit: true, checked: c.checked };
+        else if ((c.no || []).indexOf(rc.slug) !== -1) r.race[i] = { v: 0, cert: c.certainty, explicit: true, checked: c.checked };
+        else if (!r.race[i] && (c.groups || []).some(function (g) { return (GROUP[g] || []).indexOf(rc.slug) !== -1; }))
+          r.race[i] = { v: 1, cert: 1, explicit: false, group: true };
+      });
+    });
+    return Object.keys(by).map(function (k) { return by[k]; });
+  }
+  var GROUP = {
+    brosten: ['omloop-het-nieuwsblad', 'e3-harelbeke', 'gent-wevelgem', 'dwars-door-vlaanderen', 'ronde-van-vlaanderen', 'paris-roubaix'],
+    ardenner: ['amstel-gold-race', 'la-fleche-wallonne', 'liege-bastogne-liege']
+  };
+  function rider(id) { return KM.byId[id] || { id: id, name: id, cat: null }; }
+
+  function draw() {
+    var q = KM.norm($('q').value), race = $('race').value, minc = +$('minc').value;
+    var rows = perRider().filter(function (r) {
+      var rr = rider(r.id);
+      if (!cats[rr.cat || 0]) return false;
+      if (q && KM.norm(rr.name + ' ' + (rr.full || '')).indexOf(q) === -1) return false;
+      if (race !== '' && !r.race[+race]) return false;
+      if (Math.min(r.cert, 3) < minc) return false;
+      return true;
+    }).sort(function (a, b) { return (rider(a.id).cat || 9) - (rider(b.id).cat || 9) || b.last.localeCompare(a.last); });
+    $('nShown').textContent = rows.length + ' ryttere';
+    var B = KM.blocks(), isB = function (i) { return B.some(function (b) { return b.start === i; }) ? ' bl' : ''; };
+    var h = '<thead><tr><th class="l stick">Rytter</th><th>Kat</th><th class="l">Hold</th>' + KM.races.map(function (r, i) {
+      return '<th class="c' + isB(i) + '" title="' + esc(r.name) + '">' + esc(r.short) + '</th>'; }).join('') +
+      '<th class="l">Rolle</th><th class="l">Sikkerhed</th><th>Meldinger</th><th>Seneste</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var rr = rider(r.id), best = r.cert >= 4 ? '<span class="badge bk">Tjekket</span>' : '<span class="badge ' + CL[r.cert] + '">' +
+        ({ 3: 'Bekræftet', 2: 'Plan / udtalt', 1: 'Forventet / rygte' })[r.cert] + '</span>';
+      h += '<tr class="main" data-id="' + esc(r.id) + '"><td class="l stick"><b>' + esc(rr.name) + '</b></td><td class="c">' + KM.kat(rr.cat) +
+        '</td><td class="l muted">' + esc(String(rr.team || '').split(' - ')[0].slice(0, 22)) + '</td>' +
+        KM.races.map(function (rc, i) {
+          var x = r.race[i], cell = '';
+          if (x) cell = x.group ? '<span class="grp">✓</span>' : '<span class="c' + (x.checked ? 3 : x.cert) + '">' + (x.v ? '✅' : '❌') + '</span>';
+          return '<td class="r' + isB(i) + '">' + cell + '</td>';
+        }).join('') +
+        '<td class="l">' + esc(r.role || '') + '</td><td class="l">' + best + '</td><td>' + r.claims.length + '</td><td>' + dk(r.last) + '</td></tr>';
+      if (open[r.id]) h += '<tr class="det"><td colspan="' + (KM.R + 7) + '">' + r.claims.map(claimHtml).join('') + '</td></tr>';
+    });
+    if (!rows.length) h += '<tr><td class="l" colspan="' + (KM.R + 7) + '">Ingen meldinger matcher filtrene.</td></tr>';
+    $('hkTbl').innerHTML = h + '</tbody>';
+    KM.stickHead($('hkTbl'));
+    $('hkTbl').querySelectorAll('tr.main').forEach(function (tr) {
+      tr.addEventListener('click', function () { var id = tr.dataset.id; open[id] = !open[id]; draw(); });
+    });
+  }
+  function raceNames(list) {
+    return (list || []).map(function (s) { var r = KM.races.find(function (x) { return x.slug === s; }); return r ? r.short : s; }).join(', ');
+  }
+  function claimHtml(c) {
+    var b = c.checked ? '<span class="badge bk">Tjekket</span>' : '';
+    b += '<span class="badge ' + CL[c.certainty] + '">' + esc(c.certainty_label) + '</span>';
+    var what = [];
+    if ((c.yes || []).length) what.push('kører: <b>' + esc(raceNames(c.yes)) + '</b>');
+    if ((c.no || []).length) what.push('kører ikke: <b>' + esc(raceNames(c.no)) + '</b>');
+    if ((c.groups || []).length) what.push('nævner: ' + esc(c.groups.map(function (g) { return (N.groups || {})[g] || g; }).join(', ')));
+    if (c.role) what.push('rolle: <b>' + esc(c.role) + '</b>');
+    return '<div class="cl">' + b + ' ' + what.join(' · ') +
+      (c.quotes || []).map(function (q) { return '<div class="q">“' + esc(q) + '”</div>'; }).join('') +
+      (c.note ? '<div class="muted">' + esc(c.note) + '</div>' : '') +
+      '<div class="muted">' + esc(c.source) + ' · ' + dk(c.published) + ' · <a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.title || 'kilde') + '</a></div></div>';
+  }
+  function feed() {
+    var list = N.claims.slice().sort(function (a, b) { return String(b.published || '').localeCompare(String(a.published || '')); }).slice(0, 25);
+    $('feed').innerHTML = list.length ? list.map(function (c) {
+      var rr = rider(c.rider);
+      return claimHtml(c).replace('<div class="cl">', '<div class="cl"><b>' + esc(rr.name) + '</b> ' + KM.kat(rr.cat) + ' · ');
+    }).join('') : '<p class="muted">Ingen meldinger endnu.</p>';
+  }
+
+  // ── Andre managere ──
+  function drawMarket() {
+    var S = (MK && MK.sources) || {}, have = Object.keys(S);
+    var lab = { holdet: 'Holdet', sporza: 'Sporza' };
+    $('mkSub').innerHTML = 'Andelen af managere der har rytteren, og hvordan den har flyttet sig: <span class="up">▲</span> købes, ' +
+      '<span class="down">▼</span> sælges. Holdet hentes, når ' + esc(KM.D.game) + ' åbner; Sporza Wielermanager findes selv, når deres forårsspil åbner. ' +
+      (have.length ? have.map(function (s) {
+        return '<b>' + lab[s] + '</b>: spil <span class="mono">' + esc(S[s].game) + '</span>, seneste ' + esc(S[s].latest) + ', ' + S[s].days + ' dag(e) data' +
+          (S[s].game && /-26$/.test(S[s].game) ? ' (<b>2026-spillet</b>: slutstillingen, ingen tendens)' : '');
+      }).join(' · ') : '<b>Ingen data endnu.</b>');
+    var q = KM.norm($('mq').value);
+    var rows = Object.keys((MK && MK.riders) || {}).map(function (id) { return { id: id, m: MK.riders[id] }; })
+      .filter(function (x) { var rr = rider(x.id); return !q || KM.norm(rr.name + ' ' + (rr.full || '')).indexOf(q) !== -1; })
+      .sort(function (a, b) {
+        var pa = Math.max(a.m.holdet ? a.m.holdet.pop : 0, a.m.sporza ? a.m.sporza.pop : 0), pb = Math.max(b.m.holdet ? b.m.holdet.pop : 0, b.m.sporza ? b.m.sporza.pop : 0);
+        return pb - pa;
+      });
+    $('mShown').textContent = rows.length ? rows.length + ' ryttere' : '';
+    var ch = function (v) { return v == null ? '<span class="muted">–</span>' : v > 0.05 ? '<span class="up">▲ ' + v.toFixed(1) + '</span>' : v < -0.05 ? '<span class="down">▼ ' + (-v).toFixed(1) + '</span>' : '0'; };
+    var h = '<thead><tr><th class="l stick">Rytter</th><th>Kat</th><th>Holdet %</th><th>1 dag</th><th>7 dage</th><th class="bl">Sporza %</th><th>1 dag</th><th>7 dage</th><th>Sporza-pris</th></tr></thead><tbody>';
+    h += rows.slice(0, 400).map(function (x) {
+      var rr = rider(x.id), H = x.m.holdet || {}, Sp = x.m.sporza || {};
+      return '<tr><td class="l stick">' + esc(rr.name) + '</td><td class="c">' + KM.kat(rr.cat) + '</td><td>' + (H.pop != null ? H.pop.toFixed(1) : '') + '</td><td>' +
+        (H.pop != null ? ch(H.d1) : '') + '</td><td>' + (H.pop != null ? ch(H.d7) : '') + '</td><td class="bl">' + (Sp.pop != null ? Sp.pop.toFixed(1) : '') +
+        '</td><td>' + (Sp.pop != null ? ch(Sp.d1) : '') + '</td><td>' + (Sp.pop != null ? ch(Sp.d7) : '') + '</td><td>' + (Sp.price != null ? Sp.price + ' mio.' : '') + '</td></tr>';
+    }).join('') + (rows.length ? '' : '<tr><td class="l" colspan="9">Ingen popularitetsdata endnu.</td></tr>');
+    $('mkTbl').innerHTML = h + '</tbody>';
+    KM.stickHead($('mkTbl'));
+  }
+})();
+</script>
+</body>
+</html>

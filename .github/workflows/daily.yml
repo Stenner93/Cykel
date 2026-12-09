@@ -185,6 +185,18 @@ jobs:
           python scripts/build/build_rider_database.py \
             || echo "⚠️  Rytterdatabase-build slog fejl — fortsætter"
 
+      # ── 6b. Klassiker Manager: "Hvem kører" (nyheder) + andre managers ─────
+      #    Henter nye artikler/opslag fra kilderne i data/klassiker/news_sources.json
+      #    (allerede hentede springes over), udtrækker meldinger om rytternes
+      #    program, og tager dagens popularitets-billede fra Holdet/Sporza.
+      - name: Klassiker — nyheder og popularitet
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python scripts/scrape/fetch_news.py || echo "⚠️  Nyhedshentning fejlede — fortsætter"
+          python scripts/analysis/extract_programs.py || echo "⚠️  Udtræk af meldinger fejlede — fortsætter"
+          python scripts/scrape/snapshot_popularity.py || echo "⚠️  Popularitet fejlede — fortsætter"
+
       # ── 6. Commit og push opdateret data ───────────────────────────────────
       - name: Commit og push resultater
         env:
@@ -214,6 +226,8 @@ jobs:
             data/cache/gt_stage_results.json \
             data/cache/pcs_rankings.json \
             data/stage_context.json \
+            data/sources/news/items.json \
+            data/sources/popularity \
             || true
 
           # Commit kun hvis der er ændringer
