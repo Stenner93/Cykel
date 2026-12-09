@@ -1,0 +1,11 @@
+{
+ "_om": "Påstande du har tjekket eller rettet. Vises som 'Tjekket' og står over de automatiske. rider = id fra klassiker_riders.json (PCS-slug).",
+ "claims": [
+  {"rider": "anthon-charmig", "yes": ["e3-harelbeke", "ronde-van-vlaanderen"], "no": ["paris-roubaix", "amstel-gold-race", "la-fleche-wallonne", "liege-bastogne-liege"],
+   "groups": ["brosten"], "certainty": 2, "role": "Let rytter til de hårde brostensløb (holdets brostenstrup har Abrahamsen og Wærenskjold)",
+   "source": "Feltet.dk", "url": "https://www.feltet.dk/landevej/charmig-i-ny-satsning-i-2027/11377586",
+   "title": "Charmig i ny satsning i 2027", "published": "2026-12-07T14:49Z",
+   "quotes": ["- Jeg giver mig i kast med brostensklassikerne næste år.", "Og så bliver det altså løb som Flandern Rundt og E3, som får aarhusianerens fulde fokus i foråret. Dog ikke Paris-Roubaix."],
+   "note": "Dropper Ardennerne helt i 2027 ifølge artiklen."}
+ ]
+}

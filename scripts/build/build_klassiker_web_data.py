@@ -64,6 +64,14 @@ def short_name(pcs_name):
     return f"{first[0]}. {sur.title()}"
 
 
+def full_name(pcs_name):
+    """'VAN DER POEL Mathieu' -> 'Mathieu Van Der Poel' (til at finde ryttere i nyhedstekster)."""
+    toks = (pcs_name or "").split()
+    sur = [t for t in toks if t.isupper() or not any(c.isalpha() for c in t)]
+    first = [t for t in toks if t not in sur]
+    return " ".join(first + [t.title() for t in sur]) if first and sur else (pcs_name or "")
+
+
 def main():
     cfg = json.loads(CONFIG.read_text())
     season, data_year = cfg["season"], cfg["data_year"]
@@ -124,6 +132,7 @@ def main():
     for rid, r in riders.items():
         if rid in codes:
             r["team"] = team_of.get(rid)
+            r["full"] = full_name(pcs_name.get(rid))
             r["res"] = {str(y): v for y, v in sorted(codes[rid].items())}
             if tb.get(rid):
                 r["tb"] = tb[rid]
