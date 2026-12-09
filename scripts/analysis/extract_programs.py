@@ -56,7 +56,23 @@ FUTURE_STRONG = _rx(["2027", "naeste ar", "naeste sason", "naeste forar", "volge
                      "next year", "next season", "next spring", "il prossimo anno"])
 QUOTE_START = ("-", "–", "—", "“", "\"", "'")
 FIRST_PERSON = _rx(["jeg", "mig", "ik", "mijn", "my", "we", "vi"])
+# "X håber, at Y stiller op i …" er X's ønske, ikke Y's plan. Løb i en at-sætning efter et
+# meningsverbum tæller kun, når sætningens subjekt er rytteren selv ("han", "jeg" …).
+OPINION = re.compile(r"\b(haber|habede|tror|mener|forventer|onsker|drommer om|hopes?|hoping|hoped|expects?|thinks?|believes?|"
+                     r"wants?|would like|hoopt|hoopte|denkt|verwacht|gelooft|wil graag)\b(?:\s+\w+){0,4}?\s+(at|dat|that|om at)\s+(\w+)")
+SELF = {"han", "hun", "jeg", "vi", "he", "she", "i", "we", "hij", "zij", "ze", "ik", "wij", "we"}
 JUNK = re.compile(r"SPONSORED_|▼|\"@type\"|Newsletter|Sign up|Subscribe|Advertisement|Lees ook|Læs også|Read more", re.I)
+
+
+def initial_ids(text, riders):
+    """'Mads P.' → rytteren med fornavnet Mads og et efternavn på P (kun hvis entydigt blandt spillets ryttere)."""
+    out = []
+    for first, ini in re.findall(r"\b([A-ZÆØÅ][a-zæøåéè]+) ([A-ZÆØÅ])\.", text or ""):
+        m = [r["id"] for r in riders if r.get("cat") and (r.get("full") or "").split()[:1] == [first]
+             and norm(" ".join((r.get("full") or "").split()[1:]))[:1] == norm(ini)]
+        if len(m) == 1:
+            out.append(m[0])
+    return out
 
 
 def main():
@@ -85,7 +101,8 @@ def main():
         orig = title + " " + " ".join(paras)
         ok_hit = lambda rid, nt_, o: norm(byid[rid].get("full") or "") in nt_ or idx.surname_capitalized(rid, o)
         counts = Counter(rid for rid, _ in idx.find(full_nt) if ok_hit(rid, full_nt, orig))
-        title_ids = [rid for rid, _ in idx.find(norm(title)) if ok_hit(rid, norm(title), title)]
+        counts.update(initial_ids(orig, riders))
+        title_ids = [rid for rid, _ in idx.find(norm(title)) if ok_hit(rid, norm(title), title)] + initial_ids(title, riders)
         subject = title_ids[0] if len(set(title_ids)) == 1 else (counts.most_common(1)[0][0]
                                                                   if counts and counts.most_common(1)[0][1] >= 2 else None)
         art_future = bool(FUTURE.search(norm(title))) or any(FUTURE.search(norm(p)) and not PAST.search(norm(p)) for p in paras[:2])
@@ -127,14 +144,27 @@ def main():
                 def owner(pos):                     # nærmeste rytter foran løbet, ellers den første efter
                     before = [h for h in hits if h[1] <= pos]
                     return (max(before, key=lambda h: h[1]) if before else min(hits, key=lambda h: h[1]))[0]
+                op = [(m.start(), m.group(3)) for m in OPINION.finditer(nt)]
+
+                def hearsay(a, rid):                # løbet står i en "X håber, at …"-sætning om en anden
+                    for pos, subj in op:
+                        if pos < a and subj not in SELF:
+                            speaker = [h for h, p_ in hits if p_ < pos]
+                            if not speaker or speaker[-1] != rid or subj not in norm(byid[rid].get("full") or "").split():
+                                return True
+                    return False
                 touched = set()
                 for slug, a, _ in races:
                     rid = owner(a)
+                    if hearsay(a, rid):
+                        continue
                     c = per.setdefault(rid, {"yes": Counter(), "no": Counter(), "groups": set(), "cert": 0, "role": None, "quotes": []})
                     (c["no"] if negated(nt, a) else c["yes"])[slug] += 1
                     touched.add(rid)
                 for g, a, _ in groups:
                     rid = owner(a)
+                    if hearsay(a, rid):
+                        continue
                     c = per.setdefault(rid, {"yes": Counter(), "no": Counter(), "groups": set(), "cert": 0, "role": None, "quotes": []})
                     if not negated(nt, a):
                         c["groups"].add(g)
