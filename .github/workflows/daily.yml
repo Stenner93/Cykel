@@ -196,6 +196,8 @@ jobs:
           python scripts/scrape/fetch_news.py || echo "⚠️  Nyhedshentning fejlede — fortsætter"
           python scripts/analysis/extract_programs.py || echo "⚠️  Udtræk af meldinger fejlede — fortsætter"
           python scripts/scrape/snapshot_popularity.py || echo "⚠️  Popularitet fejlede — fortsætter"
+          python scripts/scrape/fetch_cq_results.py || echo "⚠️  CQ-resultater fejlede — fortsætter"
+          python scripts/build/build_klassiker_form.py || echo "⚠️  Formdata fejlede — fortsætter"
 
       # ── 6. Commit og push opdateret data ───────────────────────────────────
       - name: Commit og push resultater
@@ -228,6 +230,7 @@ jobs:
             data/stage_context.json \
             data/sources/news/items.json \
             data/sources/popularity \
+            data/sources/cq \
             || true
 
           # Commit kun hvis der er ændringer

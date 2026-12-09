@@ -13,6 +13,16 @@
   .help{font-size:.76rem;color:var(--muted)}
   .help code{font-family:var(--mono);color:var(--ink-2);background:var(--card);padding:0 4px;border-radius:4px}
   #dlgBody table{font-size:.76rem}
+  .fchip{display:inline-block;white-space:nowrap;font-size:.68rem;padding:1px 6px;margin:1px 0;border-radius:6px;background:var(--card);border:1px solid var(--border)}
+  .fbar{position:relative;display:inline-block;width:64px;height:16px;border-radius:4px;background:var(--card);vertical-align:middle;overflow:hidden}
+  .fbar i{position:absolute;left:0;top:0;bottom:0;opacity:.55}
+  .fbar b{position:relative;display:block;text-align:center;font-size:.7rem;line-height:16px}
+  .up{color:var(--good);font-weight:700;font-size:.72rem;white-space:nowrap} .down{color:var(--bad);font-weight:700;font-size:.72rem;white-space:nowrap}
+  .ftop{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0 14px}
+  .ftop-h{font-weight:700;font-size:.82rem;margin-bottom:4px}
+  .ftop ol{margin:0;padding-left:20px;font-size:.8rem;line-height:1.6}
+  .ftop a{color:var(--ink);text-decoration:none;font-weight:600} .ftop a:hover{color:var(--accent)}
+  #fTbl td.nm{cursor:pointer;font-weight:600} #fTbl td.nm:hover{color:var(--accent)}
 </style>
 </head>
 <body>
@@ -38,6 +48,7 @@
   <p class="sec-sub">Alle ryttere med kategori i spillet, plus alle der har kørt et af løbene de seneste tre år.
     Vælg periode og visning, søg på navn, <b>klik en kolonneoverskrift for at sortere</b>, og skriv i feltet under
     overskriften for at filtrere. <b>Klik et navn</b> for hele historikken løb for løb.
+    Længere nede: <a href="#form">Form og niveau</a>.
     Point er klassikerspillets (placering + monumentbonus + holdbonus, uden kaptajn).</p>
 
   <div class="toolbar">
@@ -58,12 +69,15 @@
     eller tekst i tekstkolonner. I Løb × år er tallet placeringen; DNF sorteres sidst.</p>
   <div class="scroll" style="max-height:72vh"><table class="grid" id="hTbl"></table></div>
   <div class="toolbar" style="margin-top:8px"><button id="more" class="ghost" hidden>Vis alle</button></div>
+
+  <section id="formSec"></section>
 </main>
 
 <dialog id="dlg"><button class="x ghost" id="dlgX">Luk</button><div id="dlgBody"></div></dialog>
 
 <script src="nav.js"></script>
 <script src="klassiker-common.js"></script>
+<script src="klassiker-form.js"></script>
 <script>
 (function () {
   var $ = KM.$, esc = KM.esc, D;
@@ -100,6 +114,8 @@
     $('clr').addEventListener('click', function () { ST.flt = {}; $('q').value = ''; draw(); });
     $('more').addEventListener('click', function () { ST.all = true; draw(); });
     $('dlgX').addEventListener('click', function () { $('dlg').close(); });
+    KF.onOpen = detail;
+    KF.init($('formSec')).then(function () { if (location.hash === '#form') $('form') && $('form').scrollIntoView(); });
     build(); draw();
   });
   function persist() { KM.set(KM.key('hist_ui'), { view: ST.view, y0: ST.y0, y1: ST.y1, topN: ST.topN, inGame: ST.inGame }); }
@@ -274,6 +290,7 @@
       }).join('') + '<td>' + st + '</td><td><b>' + pt + '</b></td></tr>';
     });
     h += '</tbody></table></div><p class="note">Point = placering + monumentbonus + holdbonus (uden kaptajn).</p>';
+    h += KF.timeline(r);
     $('dlgBody').innerHTML = h;
     $('dlg').showModal();
   }
