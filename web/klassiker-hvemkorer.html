@@ -23,6 +23,14 @@
   .up{color:var(--good);font-weight:700} .down{color:var(--bad);font-weight:700}
   h3.s{margin:26px 0 6px}
   .legend{font-size:.74rem;color:var(--muted);margin:6px 0 0}
+  #hkTbl td.r.has{cursor:pointer} #hkTbl td.r.has:hover{outline:1px solid var(--accent);outline-offset:-2px}
+  details.fd{margin-top:22px} details.fd>summary{cursor:pointer;font-weight:700;font-size:1rem;list-style:none}
+  details.fd>summary::before{content:"▸ ";color:var(--accent)} details.fd[open]>summary::before{content:"▾ "}
+  details.fd>summary .muted{font-weight:400;font-size:.8rem}
+  .pop{position:fixed;z-index:50;width:min(440px,calc(100vw - 24px));max-height:min(60vh,520px);overflow:auto;
+    background:var(--surface);border:1px solid var(--accent);border-radius:10px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  .pop h4{margin:0 26px 4px 0;font-size:.9rem} .pop .x{position:absolute;top:6px;right:8px;background:none;border:0;color:var(--muted);font-size:1.1rem;cursor:pointer}
+  @media (max-width:640px){.pop{left:8px!important;right:8px;top:auto!important;bottom:8px;width:auto;max-height:55vh}}
 </style>
 </head>
 <body>
@@ -47,7 +55,7 @@
   <h2 class="sec">Hvem kører?</h2>
   <p class="sec-sub">Hvad nyhederne siger om rytternes forårsprogram, samlet fra bl.a. Feltet, Wielerflits, Sporza, HLN,
     Cyclingnews, CyclingUpToDate og Bluesky (medier, journalister, hold og ryttere). Opdateres med den daglige kørsel.
-    <b>Klik en rytter</b> for at se hver melding med citat og link. Sikkerheden er
+    <b>Hold musen over eller tryk på et ✅/❌</b> for meldingen bag, eller <b>tryk på en rytter</b> for alle hans meldinger. Sikkerheden er
     <span class="badge b3">Bekræftet</span> (officielt/udtaget), <span class="badge b2">Plan / udtalt</span>
     (program, mål, rytterens egne ord) eller <span class="badge b1">Forventet / rygte</span>, og
     <span class="badge bk">Tjekket</span> er meldinger, der er gennemgået i hånden. Rolle og sikkerhed står kun,
@@ -64,8 +72,9 @@
   <div class="scroll" style="max-height:70vh"><table class="grid" id="hkTbl"></table></div>
   <p class="legend">✅ kører · ❌ kører ikke · <span style="opacity:.45">✓</span> svag melding (rygte, eller kun "brostensklassikerne"/"Ardennerne" uden løbsnavn) · tom = intet fundet</p>
 
-  <h3 class="s">Seneste meldinger</h3>
-  <div class="card feed" id="feed"></div>
+  <details class="fd" id="feedBox"><summary>Seneste meldinger <span class="muted" id="feedN"></span></summary>
+    <div class="card feed" id="feed" style="margin-top:8px"></div></details>
+  <div class="pop" id="pop" hidden></div>
 
   <h3 class="s">Andre managere: popularitet og tendens</h3>
   <p class="sec-sub" id="mkSub"></p>
@@ -77,7 +86,7 @@
 <script src="klassiker-common.js"></script>
 <script>
 (function () {
-  var $ = KM.$, esc = KM.esc, N = null, MK = null, cats = { 1: 1, 2: 1, 3: 1, 4: 1, 0: 1 }, open = {};
+  var $ = KM.$, esc = KM.esc, N = null, MK = null, cats = { 1: 1, 2: 1, 3: 1, 4: 1, 0: 1 };
   var CL = { 3: 'b3', 2: 'b2', 1: 'b1' };
   function dk(iso) { if (!iso) return ''; var d = new Date(iso); return d.toLocaleDateString('da-DK', { day: 'numeric', month: 'short' }); }
 
@@ -113,8 +122,9 @@
       if ((c.published || '') > r.last) r.last = c.published || '';
       KM.races.forEach(function (rc, i) {
         if (r.race[i] && r.race[i].explicit) return;
-        if ((c.yes || []).indexOf(rc.slug) !== -1) r.race[i] = { v: 1, cert: c.certainty, explicit: true, checked: c.checked };
-        else if ((c.no || []).indexOf(rc.slug) !== -1) r.race[i] = { v: 0, cert: c.certainty, explicit: true, checked: c.checked };
+        var rcert = (c.race_cert || {})[rc.slug] || c.certainty;      // sikkerheden i de sætninger der nævner netop dette løb
+        if ((c.yes || []).indexOf(rc.slug) !== -1) r.race[i] = { v: 1, cert: rcert, explicit: true, checked: c.checked };
+        else if ((c.no || []).indexOf(rc.slug) !== -1) r.race[i] = { v: 0, cert: rcert, explicit: true, checked: c.checked };
         else if (!r.race[i] && (c.groups || []).some(function (g) { return (GROUP[g] || []).indexOf(rc.slug) !== -1; }))
           r.race[i] = { v: 1, cert: 1, explicit: false, group: true };
       });
@@ -150,24 +160,63 @@
         KM.races.map(function (rc, i) {
           var x = r.race[i], cell = '';
           if (x) cell = x.group ? '<span class="grp">✓</span>' : '<span class="c' + (x.checked ? 3 : x.cert) + '">' + (x.v ? '✅' : '❌') + '</span>';
-          return '<td class="r' + isB(i) + '">' + cell + '</td>';
+          return '<td class="r' + isB(i) + (x ? ' has" data-i="' + i : '') + '">' + cell + '</td>';
         }).join('') +
         '<td class="l">' + esc(r.role || '') + '</td><td class="l">' + best + '</td><td>' + r.claims.length + '</td><td>' + dk(r.last) + '</td></tr>';
-      if (open[r.id]) h += '<tr class="det"><td colspan="' + (KM.R + 7) + '">' + r.claims.map(claimHtml).join('') + '</td></tr>';
     });
     if (!rows.length) h += '<tr><td class="l" colspan="' + (KM.R + 7) + '">Ingen meldinger matcher filtrene.</td></tr>';
     $('hkTbl').innerHTML = h + '</tbody>';
     KM.stickHead($('hkTbl'));
+    BY = {}; rows.forEach(function (r) { BY[r.id] = r; });
     $('hkTbl').querySelectorAll('tr.main').forEach(function (tr) {
-      tr.addEventListener('click', function () { var id = tr.dataset.id; open[id] = !open[id]; draw(); });
+      tr.addEventListener('click', function (e) {
+        var td = e.target.closest('td'), i = td && td.dataset.i;
+        e.stopPropagation(); showPop(tr.dataset.id, i == null ? null : +i, td, true);
+      });
+    });
+    if (matchMedia('(hover:hover)').matches) $('hkTbl').querySelectorAll('td.has').forEach(function (td) {
+      td.addEventListener('mouseenter', function () { if (!pinned) showPop(td.parentNode.dataset.id, +td.dataset.i, td, false); });
+      td.addEventListener('mouseleave', function () { if (!pinned) hidePop(); });
     });
   }
+
+  // ── Popup med meldingerne bag en rytter eller et rytter+løb ─────────
+  var BY = {}, pinned = false;
+  function claimsFor(r, i) {
+    if (i == null) return r.claims;
+    var rc = KM.races[i];
+    var hit = r.claims.filter(function (c) { return (c.yes || []).indexOf(rc.slug) !== -1 || (c.no || []).indexOf(rc.slug) !== -1; });
+    return hit.length ? hit : r.claims.filter(function (c) { return (c.groups || []).some(function (g) { return (GROUP[g] || []).indexOf(rc.slug) !== -1; }); });
+  }
+  function showPop(id, i, anchor, pin) {
+    var r = BY[id]; if (!r) return;
+    var rr = rider(id), list = claimsFor(r, i), P = $('pop');
+    P.innerHTML = '<button class="x" aria-label="Luk">✕</button><h4>' + esc(rr.name) + ' ' + KM.kat(rr.cat) +
+      (i != null ? ' · ' + esc(KM.races[i].name) : ' · alle meldinger') + '</h4>' + list.map(function (c) { return claimHtml(c, i != null ? KM.races[i].slug : null); }).join('');
+    P.hidden = false; pinned = pin;
+    P.querySelector('.x').addEventListener('click', function (e) { e.stopPropagation(); hidePop(); });
+    P.style.pointerEvents = pin ? 'auto' : 'none';         // hover-popup er kun til at læse; klik fastholder den (så links kan bruges)
+    if (innerWidth <= 640) return;                          // mobil: fast panel i bunden (CSS)
+    var b = anchor.getBoundingClientRect(), below = innerHeight - b.bottom - 14, above = b.top - 14;
+    var room = below >= 260 || below >= above ? below : above;
+    P.style.maxHeight = Math.min(520, Math.max(160, room)) + 'px';
+    var w = P.offsetWidth, hgt = P.offsetHeight;
+    var left = Math.max(12, Math.min(innerWidth - w - 12, b.left + b.width / 2 - w / 2));
+    var top = room === below ? b.bottom + 6 : Math.max(8, b.top - hgt - 6);
+    P.style.left = left + 'px'; P.style.top = top + 'px';
+  }
+  function hidePop() { $('pop').hidden = true; pinned = false; }
+  document.addEventListener('click', function (e) { if (!$('pop').hidden && !e.target.closest('#pop')) hidePop(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hidePop(); });
+  addEventListener('scroll', function (e) { if (e.target.closest && e.target.closest('#pop')) return; if (!pinned || innerWidth > 640) hidePop(); }, true);
   function raceNames(list) {
     return (list || []).map(function (s) { var r = KM.races.find(function (x) { return x.slug === s; }); return r ? r.short : s; }).join(', ');
   }
-  function claimHtml(c) {
+  var LBL = { 3: 'Bekræftet', 2: 'Plan / udtalt', 1: 'Forventet / rygte' };
+  function claimHtml(c, slug) {
+    var cc = (slug && (c.race_cert || {})[slug]) || c.certainty;
     var b = c.checked ? '<span class="badge bk">Tjekket</span>' : '';
-    b += '<span class="badge ' + CL[c.certainty] + '">' + esc(c.certainty_label) + '</span>';
+    b += '<span class="badge ' + CL[cc] + '">' + esc(cc === c.certainty ? c.certainty_label : LBL[cc]) + '</span>';
     var what = [];
     if ((c.yes || []).length) what.push('kører: <b>' + esc(raceNames(c.yes)) + '</b>');
     if ((c.no || []).length) what.push('kører ikke: <b>' + esc(raceNames(c.no)) + '</b>');
@@ -180,6 +229,7 @@
   }
   function feed() {
     var list = N.claims.slice().sort(function (a, b) { return String(b.published || '').localeCompare(String(a.published || '')); }).slice(0, 25);
+    $('feedN').textContent = list.length ? '(' + list.length + ' nyeste · seneste ' + dk(list[0].published) + ')' : '';
     $('feed').innerHTML = list.length ? list.map(function (c) {
       var rr = rider(c.rider);
       return claimHtml(c).replace('<div class="cl">', '<div class="cl"><b>' + esc(rr.name) + '</b> ' + KM.kat(rr.cat) + ' · ');
