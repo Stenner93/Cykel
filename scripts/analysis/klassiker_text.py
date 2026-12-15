@@ -50,7 +50,13 @@ GROUP_ALIASES = {
 }
 
 NEG = ["ikke", "uden", "dropper", "springer over", "skipper", "niet", "geen", "zonder", "slaat over", "laat schieten",
-       "not", "skip", "skips", "skipping", "without", "miss", "misses", "won t", "will not", "rules out", "non", "senza", "pas"]
+       "not", "skip", "skips", "skipping", "without", "miss", "misses", "won t", "will not", "rules out", "non", "senza", "pas",
+       "pa naer", "undtagen", "bortset fra", "except", "apart from", "behalve", "tranne",
+       "saltare", "saltera", "salta", "rinuncia", "rinunciare", "niente"]
+# Nej der står EFTER løbet: "Parijs-Roubaix zal Evenepoel sowieso niet rijden", "Roubaix skipper han"
+NEG_AFTER = ["niet rijden", "niet rijdt", "niet aan de start", "niet op het programma", "laat hij schieten", "laat hij links liggen",
+             "slaat hij over", "skipper han", "dropper han", "springer han over", "korer han ikke", "kommer han ikke",
+             "staat niet", "is not on", "won t ride", "will not ride", "will skip", "is off the table", "er ikke pa programmet"]
 FUTURE_PAST_NOISE = ["sidste ar", "i fjor", "vorig jaar", "last year", "lo scorso anno"]
 
 # Sikkerhed: 3 bekræftet, 2 plan/udtalt, 1 forventet/rygte
@@ -59,7 +65,8 @@ CERT = [
          "selectie", "selection", "line up", "lineup", "startliste", "startlijst", "start list", "ufficiale"]),
     (1, ["haber", "haaber", "hoopt", "hopes", "hoping", "ved ikke om", "weet niet", "not sure", "overvejer", "overweegt", "considering",
          "forventes", "forventet", "rygter", "rygte", "maske", "muligvis", "kan ende", "zou", "verwacht", "waarschijnlijk",
-         "mogelijk", "gerucht", "expected", "likely", "could", "might", "rumour", "rumor", "probabile", "potrebbe"]),
+         "mogelijk", "gerucht", "expected", "likely", "could", "might", "rumour", "rumor", "probabile", "potrebbe",
+         "ikke helt lukket", "ikke udelukket", "ikke udelukke", "not ruled out", "sluit niet uit", "op een kier", "wellicht", "eventueel"]),
     (2, ["program", "programma", "programme", "schedule", "satser", "satsning", "mal", "malet", "doel", "doelen", "target",
          "targets", "plan", "planen", "planning", "kalender", "calendario", "obiettivo", "giver mig i kast", "rijdt", "kører", "korer"]),
 ]
@@ -82,6 +89,7 @@ def _rx(words):
 RACE_RX = [(slug, _rx(al)) for slug, al in RACE_ALIASES.items()]
 GROUP_RX = [(g, _rx(al), races) for g, (al, races) in GROUP_ALIASES.items()]
 NEG_RX = _rx(NEG)
+NEG_AFTER_RX = _rx(NEG_AFTER)
 CERT_RX = [(lvl, _rx(w)) for lvl, w in CERT]
 ROLE_RX = [(r, _rx(w)) for r, w in ROLES]
 CYCLING_RX = _rx(["cykel", "cykling", "cykelrytter", "wieler", "wielrennen", "wielrenner", "koers", "renner", "renners",
@@ -113,11 +121,20 @@ def find_groups(nt):
 UNSURE_RX = re.compile(r"\b(ved ikke om|ved ikke endnu om|weet niet of|weet nog niet of|not sure|don t know|do not know|unsure|niet zeker)\b")
 
 
-def negated(nt, pos, window=6):
+def negated(nt, pos, window=6, end=None):
     before = " ".join(nt[:pos].split()[-window:])
     if UNSURE_RX.search(before):          # "jeg ved ikke, om …" er tvivl, ikke et nej
         return False
-    return bool(NEG_RX.search(before))
+    if NEG_RX.search(before):
+        return True
+    if end is not None:                   # nej lige efter løbsnavnet (før næste løb/komma i sætningen)
+        after = nt[end:].split()[:6]
+        if NEG_AFTER_RX.search(" ".join(after)):
+            return True
+        # "alle monumenten op (Parijs-)Roubaix na" = undtagen Roubaix
+        if before.split()[-1:] == ["op"] and after[:1] == ["na"]:
+            return True
+    return False
 
 
 def certainty(nt):

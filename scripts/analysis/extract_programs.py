@@ -154,12 +154,13 @@ def main():
                                 return True
                     return False
                 touched = set()
-                for slug, a, _ in races:
+                for slug, a, e in races:
                     rid = owner(a)
                     if hearsay(a, rid):
                         continue
                     c = per.setdefault(rid, {"yes": Counter(), "no": Counter(), "groups": set(), "cert": 0, "role": None, "quotes": []})
-                    (c["no"] if negated(nt, a) else c["yes"])[slug] += 1
+                    (c["no"] if negated(nt, a, end=e) else c["yes"])[slug] += 1
+                    c.setdefault("rc", {})[slug] = max(c.get("rc", {}).get(slug, 0), cert)
                     touched.add(rid)
                 for g, a, _ in groups:
                     rid = owner(a)
@@ -177,8 +178,9 @@ def main():
                         c["quotes"].append(sent[:280])
 
         for rid, c in per.items():
-            yes = {k for k, v in c["yes"].items() if v >= c["no"].get(k, 0)}
-            no = {k for k, v in c["no"].items() if v > c["yes"].get(k, 0)}
+            # Et udtrykkeligt nej er mere præcist end et ja i samme artikel ("alle monumenter på nær Roubaix")
+            no = {k for k, v in c["no"].items() if v >= c["yes"].get(k, 0)}
+            yes = {k for k in c["yes"] if k not in no}
             c["yes"], c["no"] = yes, no
             if not (c["yes"] or c["no"] or c["groups"]):
                 continue
@@ -187,6 +189,7 @@ def main():
                 "rider": rid, "name": r.get("name"), "full": r.get("full"), "cat": r.get("cat"),
                 "yes": [s for s in slugs if s in c["yes"]], "no": [s for s in slugs if s in c["no"]],
                 "groups": sorted(c["groups"]), "certainty": c["cert"], "certainty_label": CERT_LABEL[c["cert"]],
+                "race_cert": {k: v for k, v in c.get("rc", {}).items() if v != c["cert"]},
                 "role": c["role"], "source": it["source"], "url": url, "title": title,
                 "published": it.get("published"), "quotes": c["quotes"], "checked": False,
             })
