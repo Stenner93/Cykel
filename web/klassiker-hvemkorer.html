@@ -108,8 +108,9 @@
     draw(); feed(); drawMarket();
   });
 
-  // Én række pr. rytter. For hvert løb vinder den nyeste melding der nævner løbet
-  // (tjekkede først); grupper ("brostensklassikerne") giver kun et svagt ✓.
+  // Én række pr. rytter. For hvert løb vinder den STÆRKESTE melding der nævner løbet:
+  // tjekket > bekræftet > plan/udtalt > rygte, og ved lige sikkerhed den nyeste.
+  // Grupper ("brostensklassikerne") giver kun et svagt ✓, hvis intet nævner løbet direkte.
   function perRider() {
     var by = {};
     N.claims.slice().sort(function (a, b) {
@@ -121,11 +122,14 @@
       if (!r.role && c.role) r.role = c.role;
       if ((c.published || '') > r.last) r.last = c.published || '';
       KM.races.forEach(function (rc, i) {
-        if (r.race[i] && r.race[i].explicit) return;
         var rcert = (c.race_cert || {})[rc.slug] || c.certainty;      // sikkerheden i de sætninger der nævner netop dette løb
-        if ((c.yes || []).indexOf(rc.slug) !== -1) r.race[i] = { v: 1, cert: rcert, explicit: true, checked: c.checked };
-        else if ((c.no || []).indexOf(rc.slug) !== -1) r.race[i] = { v: 0, cert: rcert, explicit: true, checked: c.checked };
-        else if (!r.race[i] && (c.groups || []).some(function (g) { return (GROUP[g] || []).indexOf(rc.slug) !== -1; }))
+        var v = (c.yes || []).indexOf(rc.slug) !== -1 ? 1 : (c.no || []).indexOf(rc.slug) !== -1 ? 0 : null;
+        var cur = r.race[i];
+        if (v != null) {
+          // meldingerne kommer nyeste først, så kun en STÆRKERE melding må tage pladsen
+          var rank = (c.checked ? 10 : 0) + rcert, curRank = cur && cur.explicit ? (cur.checked ? 10 : 0) + cur.cert : -1;
+          if (rank > curRank) r.race[i] = { v: v, cert: rcert, explicit: true, checked: c.checked };
+        } else if (!cur && (c.groups || []).some(function (g) { return (GROUP[g] || []).indexOf(rc.slug) !== -1; }))
           r.race[i] = { v: 1, cert: 1, explicit: false, group: true };
       });
     });
@@ -185,7 +189,9 @@
   function claimsFor(r, i) {
     if (i == null) return r.claims;
     var rc = KM.races[i];
-    var hit = r.claims.filter(function (c) { return (c.yes || []).indexOf(rc.slug) !== -1 || (c.no || []).indexOf(rc.slug) !== -1; });
+    var cc = function (c) { return (c.checked ? 10 : 0) + ((c.race_cert || {})[rc.slug] || c.certainty); };
+    var hit = r.claims.filter(function (c) { return (c.yes || []).indexOf(rc.slug) !== -1 || (c.no || []).indexOf(rc.slug) !== -1; })
+      .sort(function (a, b) { return cc(b) - cc(a) || String(b.published || '').localeCompare(String(a.published || '')); });
     return hit.length ? hit : r.claims.filter(function (c) { return (c.groups || []).some(function (g) { return (GROUP[g] || []).indexOf(rc.slug) !== -1; }); });
   }
   function showPop(id, i, anchor, pin) {
