@@ -27,12 +27,12 @@ def norm(s):
 RACE_ALIASES = {
     "omloop-het-nieuwsblad": ["omloop het nieuwsblad", "omloop nieuwsblad", "omloop"],
     "strade-bianche": ["strade bianche"],
-    "milano-sanremo": ["milano sanremo", "milaan sanremo", "milan sanremo", "milan san remo", "sanremo", "san remo", "la primavera"],
+    "milano-sanremo": ["milano sanremo", "milaan sanremo", "milaan san remo", "milan sanremo", "milan san remo", "sanremo", "san remo", "la primavera"],
     "classic-brugge-de-panne": ["classic brugge de panne", "brugge de panne", "bruges la panne", "brugge la panne", "de panne"],
     "e3-harelbeke": ["e3 saxo classic", "e3 saxo bank classic", "e3 harelbeke", "e3 classic", "e3"],
     "gent-wevelgem": ["gent wevelgem", "gand wevelgem", "ghent wevelgem", "wevelgem"],
     "dwars-door-vlaanderen": ["dwars door vlaanderen", "a travers la flandre", "across flanders"],
-    "ronde-van-vlaanderen": ["ronde van vlaanderen", "tour of flanders", "tour des flandres", "giro delle fiandre",
+    "ronde-van-vlaanderen": ["de ronde van vlaanderen", "ronde van vlaanderen", "tour of flanders", "tour des flandres", "giro delle fiandre",
                              "flandern rundt", "flanderen rundt", "flandern", "de ronde", "rvv"],
     "paris-roubaix": ["paris roubaix", "parijs roubaix", "parigi roubaix", "helvede i nord", "helvedet i nord", "roubaix"],
     "amstel-gold-race": ["amstel gold race", "amstel"],
@@ -45,14 +45,15 @@ GROUP_ALIASES = {
     "brosten": (["brostensklassikerne", "brostensklassikere", "brostenslobene", "kasseiklassiekers", "kasseienklassiekers",
                  "kasseiwerk", "cobbled classics", "cobbles", "classiche del nord", "vlaamse klassiekers", "flandernklassikerne"],
                 ["omloop-het-nieuwsblad", "e3-harelbeke", "gent-wevelgem", "dwars-door-vlaanderen", "ronde-van-vlaanderen", "paris-roubaix"]),
-    "ardenner": (["ardennerklassikerne", "ardenner klassikerne", "ardennerne", "ardennenklassiekers", "ardennen", "ardennes", "ardennes classics"],
+    "ardenner": (["ardennerklassikerne", "ardenner klassikerne", "ardennerne", "ardennenklassiekers", "ardennen", "ardennes", "ardennes classics", "heuvelklassiekers", "hilly classics", "classiche delle ardenne"],
                  ["amstel-gold-race", "la-fleche-wallonne", "liege-bastogne-liege"]),
 }
 
 NEG = ["ikke", "uden", "dropper", "springer over", "skipper", "niet", "geen", "zonder", "slaat over", "laat schieten",
        "not", "skip", "skips", "skipping", "without", "miss", "misses", "won t", "will not", "rules out", "non", "senza", "pas",
        "pa naer", "undtagen", "bortset fra", "except", "apart from", "behalve", "tranne",
-       "saltare", "saltera", "salta", "rinuncia", "rinunciare", "niente"]
+       "saltare", "saltera", "salta", "rinuncia", "rinunciare", "niente",
+       "absence", "absent", "afwezigheid", "fravaer", "avoid", "avoids", "avoiding", "vermijdt", "vermijden", "undga", "undgar", "evitare", "evitera", "dan in de", "than in the", "end i de"]
 # Nej der står EFTER løbet: "Parijs-Roubaix zal Evenepoel sowieso niet rijden", "Roubaix skipper han"
 NEG_AFTER = ["niet rijden", "niet rijdt", "niet aan de start", "niet op het programma", "laat hij schieten", "laat hij links liggen",
              "slaat hij over", "skipper han", "dropper han", "springer han over", "korer han ikke", "kommer han ikke",
@@ -66,7 +67,8 @@ CERT = [
     (1, ["haber", "haaber", "hoopt", "hopes", "hoping", "ved ikke om", "weet niet", "not sure", "overvejer", "overweegt", "considering",
          "forventes", "forventet", "rygter", "rygte", "maske", "muligvis", "kan ende", "zou", "verwacht", "waarschijnlijk",
          "mogelijk", "gerucht", "expected", "likely", "could", "might", "rumour", "rumor", "probabile", "potrebbe",
-         "ikke helt lukket", "ikke udelukket", "ikke udelukke", "not ruled out", "sluit niet uit", "op een kier", "wellicht", "eventueel"]),
+         "ikke helt lukket", "ikke udelukket", "ikke udelukke", "not ruled out", "sluit niet uit", "op een kier", "wellicht", "eventueel",
+         "lijkt", "het lijkt logisch", "logisch", "logical", "logisk", "laat in het midden", "in het midden of", "ligt nog open", "hangt af", "potential", "potentially", "possible", "possibly"]),
     (2, ["program", "programma", "programme", "schedule", "satser", "satsning", "mal", "malet", "doel", "doelen", "target",
          "targets", "plan", "planen", "planning", "kalender", "calendario", "obiettivo", "giver mig i kast", "rijdt", "kører", "korer"]),
 ]
@@ -190,7 +192,7 @@ class RiderIndex:
         """Står efternavnet som et selvstændigt ord med stort forbogstav i originalteksten
         (ikke 'champion', 'Quick-Step' eller 'Pogacar-duel')?"""
         last = (norm(self.riders[rid].get("full", "")).split() or [""])[-1]
-        for m in re.finditer(r"[A-Za-zÀ-ÿ'’]+", original):
+        for m in re.finditer(r"[A-Za-zÀ-ÿĀ-ž'’]+", original):
             w = m.group(0)
             if norm(w) == last and w[:1].isupper() and original[m.end():m.end() + 1] != "-" and original[m.start() - 1:m.start()] != "-":
                 return True

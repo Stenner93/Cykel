@@ -43,7 +43,7 @@ ITEMS = ROOT / "data/sources/news/items.json"
 OUT = ROOT / "web/data/klassiker_news.json"
 
 FUTURE = _rx(["naeste ar", "naeste sason", "naeste forar", "2027", "volgend jaar", "volgend seizoen", "komend voorjaar",
-              "next year", "next season", "next spring", "skal", "vil", "kommer til at", "gaat", "wil", "zal", "will",
+              "next year", "next season", "next spring", "skal", "vil", "kommer til at", "wil", "zal", "will",
               "plans", "planning", "plant", "program", "programma", "programme", "schedule", "doel", "doelen", "mal", "malet",
               "target", "targets", "satser", "satsning", "giver mig i kast", "bevestigt", "bekraefter", "confirms",
               "rijdt", "kører", "korer", "aims", "sigter", "focus", "fokus", "deelname", "deltager", "deltage", "bliver",
@@ -61,7 +61,11 @@ FIRST_PERSON = _rx(["jeg", "mig", "ik", "mijn", "my", "we", "vi"])
 OPINION = re.compile(r"\b(haber|habede|tror|mener|forventer|onsker|drommer om|hopes?|hoping|hoped|expects?|thinks?|believes?|"
                      r"wants?|would like|hoopt|hoopte|denkt|verwacht|gelooft|wil graag)\b(?:\s+\w+){0,4}?\s+(at|dat|that|om at)\s+(\w+)")
 SELF = {"han", "hun", "jeg", "vi", "he", "she", "i", "we", "hij", "zij", "ze", "ik", "wij", "we"}
-JUNK = re.compile(r"SPONSORED_|▼|\"@type\"|Newsletter|Sign up|Subscribe|Advertisement|Lees ook|Læs også|Read more", re.I)
+JUNK = re.compile(r"SPONSORED_|▼|\"@type\"|Newsletter|Sign up|Subscribe|Advertisement|Lees ook|Læs også|Read more|"
+                  r"^(Previous|Next) article|News By .{3,60} Published|Overzicht Voetbal|^\d{1,2} [A-ZÆØÅ'\"“‘]", re.I)
+# "Gent-Wevelgem-vinderen Girmay", "former Flanders champion": løbet er en titel, ikke en melding
+TITLE_AFTER = re.compile(r"^\s*(winner|winnaar|winnares|vinder|vinderen|champion|kampioen|winning|sejrherre)\b")
+TITLE_BEFORE = re.compile(r"\b(former|ex|oud|tidligere|forhenvaerende|defending|reigning|regerende)\s*$")
 
 
 def initial_ids(text, riders):
@@ -86,6 +90,7 @@ def main():
 
     seen_titles = set()
     claims = []
+    all_titles = {norm(it.get("title"))[:70] for it in store["items"].values() if len(norm(it.get("title"))) > 30}
     for url, it in sorted(store["items"].items(), key=lambda kv: kv[1].get("published") or "", reverse=True):
         if it.get("skip"):
             continue
@@ -95,8 +100,13 @@ def main():
         seen_titles.add(tkey)
         title = it.get("title") or ""
         # Lister med links til andre artikler ("'Titel' - 'Titel' - …") er ikke artiklens tekst
-        paras = [p for p in (it.get("paras") or []) if not JUNK.search(p) and not re.match(r"^(Racing|News|Tech|Fitness|Opinion) [A-Z‘']", p)
-                 and len(re.findall(r"['’]\s+[-–]\s+", p)) < 2]
+        social = str(it.get("source", "")).startswith("Bluesky")
+        paras = [p for i, p in enumerate(it.get("paras") or []) if not JUNK.search(p)
+                 # en kort linje uden punktum er en overskrift/teaser til en anden artikel, ikke artiklens tekst
+                 # (første linje er artiklens egen underrubrik og bliver)
+                 and (social or i == 0 or len(p) > 170 or re.search(r"[.!?:\"”»]\s*$", p)) and not re.match(r"^(Racing|News|Tech|Fitness|Opinion) [A-Z‘']", p)
+                 and len(re.findall(r"['’]\s+[-–]\s+", p)) < 2
+                 and not any(t in norm(p) for t in all_titles if t != tkey[:70])]   # overskrift på en anden artikel
         full_nt = norm(title + " " + " ".join(paras))
         orig = title + " " + " ".join(paras)
         ok_hit = lambda rid, nt_, o: norm(byid[rid].get("full") or "") in nt_ or idx.surname_capitalized(rid, o)
@@ -111,6 +121,9 @@ def main():
         for unit in [title] + paras:
             prev_ok = False
             for sent in sentences(unit):
+                # "(???)" / "(hangt af van het weer)" efter et løb = usikkert; resten af parenteserne er bisætninger om andre
+                sent = re.sub(r"\s*\((?:\?+|[^)]*(?:hangt af|depends|afhaenger|afhænger)[^)]*)\)", " onzekerx", sent)
+                sent = re.sub(r"\s*\([^)]{3,160}\)", "", sent)     # parenteser er bisætninger om andre ("verslagen door Pogacar")
                 nt = norm(sent)
                 races = find_races(nt)
                 groups = find_groups(nt)
@@ -154,13 +167,41 @@ def main():
                                 return True
                     return False
                 touched = set()
+                many = len(ids) > 1
+                # Nej pr. løb. En opremsning arver nej'et fra det sidste løb i listen:
+                # "Strade Bianche, In Flanders Fields en Parijs-Roubaix zal hij niet rijden"
+                rs = sorted(races, key=lambda x: x[1])
+                neg = {r_[1]: negated(nt, r_[1], end=r_[2]) for r_ in rs}
+                for k in range(len(rs) - 2, -1, -1):
+                    gap = nt[rs[k][2]:rs[k + 1][1]]
+                    if neg[rs[k + 1][1]] and re.fullmatch(r"\s*(?:(?:en|og|and|e|et|y|in flanders fields|kuurne brussel kuurne)\s*)*", gap):
+                        neg[rs[k][1]] = True
+                # Sikkerhed pr. led: "Zeker is dat … Omloop, maar daar komen wellicht …" — "wellicht" gælder kun sidste led
+                cuts = [0] + [m.start() for m in re.finditer(r"\b(maar|but|men|ma|mens|while|terwijl)\b", nt)] + [len(nt)]
+
+                def clause_cert(a):
+                    for x, y in zip(cuts, cuts[1:]):
+                        if x <= a < y:
+                            cc = certainty(nt[x:y])
+                            if quoted and cc < 2 and not re.search(r"haber|hoopt|hopes|ved ikke|weet niet|not sure", nt[x:y]):
+                                cc = 2
+                            return 1 if sent.rstrip().endswith("?") else cc
+                    return cert
                 for slug, a, e in races:
+                    if TITLE_AFTER.search(nt[e:e + 20]) or TITLE_BEFORE.search(nt[max(0, a - 25):a]):
+                        continue
                     rid = owner(a)
                     if hearsay(a, rid):
                         continue
                     c = per.setdefault(rid, {"yes": Counter(), "no": Counter(), "groups": set(), "cert": 0, "role": None, "quotes": []})
-                    (c["no"] if negated(nt, a, end=e) else c["yes"])[slug] += 1
-                    c.setdefault("rc", {})[slug] = max(c.get("rc", {}).get(slug, 0), cert)
+                    (c["no"] if neg[a] else c["yes"])[slug] += 1
+                    # står løbet før alle de nævnte ryttere i en sætning med flere ryttere, er ejerskabet et gæt
+                    # citat ("…", siger X) hvor løbet står før rytteren: det er en anden, der taler om ham
+                    first_after = not any(p_ <= a for _, p_ in hits)
+                    rcert = 1 if (first_after and (many or sent.lstrip().startswith(QUOTE_START))) else clause_cert(a)
+                    if nt[e:e + 12].strip().startswith("onzekerx"):
+                        rcert = 1
+                    c.setdefault("rc", {})[slug] = max(c.get("rc", {}).get(slug, 0), rcert)
                     touched.add(rid)
                 for g, a, _ in groups:
                     rid = owner(a)
@@ -184,6 +225,8 @@ def main():
             c["yes"], c["no"] = yes, no
             if not (c["yes"] or c["no"] or c["groups"]):
                 continue
+            if c.get("rc") and not c["groups"]:          # meldingens sikkerhed = det stærkeste løb i den
+                c["cert"] = max(v for k, v in c["rc"].items() if k in c["yes"] or k in c["no"]) if (c["yes"] or c["no"]) else c["cert"]
             r = byid.get(rid, {})
             claims.append({
                 "rider": rid, "name": r.get("name"), "full": r.get("full"), "cat": r.get("cat"),
