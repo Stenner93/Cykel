@@ -33,7 +33,7 @@ RACE_ALIASES = {
     "gent-wevelgem": ["gent wevelgem", "gand wevelgem", "ghent wevelgem", "wevelgem"],
     "dwars-door-vlaanderen": ["dwars door vlaanderen", "a travers la flandre", "across flanders"],
     "ronde-van-vlaanderen": ["de ronde van vlaanderen", "ronde van vlaanderen", "tour of flanders", "tour des flandres", "giro delle fiandre",
-                             "flandern rundt", "flanderen rundt", "flandern", "de ronde", "rvv"],
+                             "flandern rundt", "flanderen rundt", "flandern", "rvv"],
     "paris-roubaix": ["paris roubaix", "parijs roubaix", "parigi roubaix", "helvede i nord", "helvedet i nord", "roubaix"],
     "amstel-gold-race": ["amstel gold race", "amstel"],
     "la-fleche-wallonne": ["la fleche wallonne", "fleche wallonne", "waalse pijl", "freccia vallone", "fleche"],
@@ -53,7 +53,7 @@ NEG = ["ikke", "uden", "dropper", "springer over", "skipper", "niet", "geen", "z
        "not", "skip", "skips", "skipping", "without", "miss", "misses", "won t", "will not", "rules out", "non", "senza", "pas",
        "pa naer", "undtagen", "bortset fra", "except", "apart from", "behalve", "tranne",
        "saltare", "saltera", "salta", "rinuncia", "rinunciare", "niente",
-       "absence", "absent", "afwezigheid", "fravaer", "avoid", "avoids", "avoiding", "vermijdt", "vermijden", "undga", "undgar", "evitare", "evitera", "dan in de", "than in the", "end i de"]
+       "absence", "absent", "afwezigheid", "fravaer", "ville have kort", "ville have korsel", "would have raced", "would otherwise", "zou hebben gereden", "anders zou rijden", "avoid", "avoids", "avoiding", "vermijdt", "vermijden", "undga", "undgar", "evitare", "evitera", "dan in de", "than in the", "end i de"]
 # Nej der står EFTER løbet: "Parijs-Roubaix zal Evenepoel sowieso niet rijden", "Roubaix skipper han"
 NEG_AFTER = ["niet rijden", "niet rijdt", "niet aan de start", "niet op het programma", "laat hij schieten", "laat hij links liggen",
              "slaat hij over", "skipper han", "dropper han", "springer han over", "korer han ikke", "kommer han ikke",
@@ -128,6 +128,9 @@ def negated(nt, pos, window=6, end=None):
     if UNSURE_RX.search(before):          # "jeg ved ikke, om …" er tvivl, ikke et nej
         return False
     if NEG_RX.search(before):
+        return True
+    # "Det eneste, jeg ikke har fået lov at køre, er Strade Bianche" — nej'et står længere fremme
+    if re.search(r"\b(ikke (?:har )?faet lov|niet mag|niet mogen|not allowed|not permitted)\b", " ".join(nt[:pos].split()[-12:])):
         return True
     if end is not None:                   # nej lige efter løbsnavnet (før næste løb/komma i sætningen)
         after = nt[end:].split()[:6]
