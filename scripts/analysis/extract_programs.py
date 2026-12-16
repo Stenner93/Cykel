@@ -62,7 +62,7 @@ OPINION = re.compile(r"\b(haber|habede|tror|mener|forventer|onsker|drommer om|ho
                      r"wants?|would like|hoopt|hoopte|denkt|verwacht|gelooft|wil graag)\b(?:\s+\w+){0,4}?\s+(at|dat|that|om at)\s+(\w+)")
 SELF = {"han", "hun", "jeg", "vi", "he", "she", "i", "we", "hij", "zij", "ze", "ik", "wij", "we"}
 JUNK = re.compile(r"SPONSORED_|▼|\"@type\"|Newsletter|Sign up|Subscribe|Advertisement|Lees ook|Læs også|Read more|"
-                  r"^(Previous|Next) article|News By .{3,60} Published|Overzicht Voetbal|^\d{1,2} [A-ZÆØÅ'\"“‘]", re.I)
+                  r"^(Previous|Next) article|News By .{3,60} Published|Overzicht Voetbal|In dit artikel|In this article|I denne artikel|^\d{1,2} [A-ZÆØÅ'\"“‘]", re.I)
 # "Gent-Wevelgem-vinderen Girmay", "former Flanders champion": løbet er en titel, ikke en melding
 TITLE_AFTER = re.compile(r"^\s*(winner|winnaar|winnares|vinder|vinderen|champion|kampioen|winning|sejrherre)\b")
 TITLE_BEFORE = re.compile(r"\b(former|ex|oud|tidligere|forhenvaerende|defending|reigning|regerende)\s*$")
