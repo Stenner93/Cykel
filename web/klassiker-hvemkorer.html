@@ -55,7 +55,7 @@
   <h2 class="sec">Hvem kører?</h2>
   <p class="sec-sub">Hvad nyhederne siger om rytternes forårsprogram, samlet fra bl.a. Feltet, Wielerflits, Sporza, HLN,
     Cyclingnews, CyclingUpToDate og Bluesky (medier, journalister, hold og ryttere). Opdateres med den daglige kørsel.
-    <b>Hold musen over eller tryk på et ✅/❌</b> for meldingen bag, eller <b>tryk på en rytter</b> for alle hans meldinger. Sikkerheden er
+    <b>Hold musen over eller tryk på et ✅/❌</b> for meldingen bag, eller <b>tryk på en rytter</b> for alle hans meldinger. <b>Klik en kolonneoverskrift</b> for at sortere (klik igen for at vende). Sikkerheden er
     <span class="badge b3">Bekræftet</span> (officielt/udtaget), <span class="badge b2">Plan / udtalt</span>
     (program, mål, rytterens egne ord) eller <span class="badge b1">Forventet / rygte</span>, og
     <span class="badge bk">Tjekket</span> er meldinger, der er gennemgået i hånden. Rolle og sikkerhed står kun,
@@ -141,6 +141,27 @@
   };
   function rider(id) { return KM.byId[id] || { id: id, name: id, cat: null }; }
 
+  // Sortering: klik en kolonneoverskrift (klik igen for at vende). Standard: kategori, så nyeste melding.
+  var SORT = { key: 'cat', dir: 1 };
+  function sortVal(r, k) {
+    var rr = rider(r.id);
+    if (k === 'name') return String(rr.name || '');
+    if (k === 'cat') return rr.cat || 9;
+    if (k === 'team') return String(rr.team || '');
+    if (k === 'role') return r.role ? String(r.role) : (SORT.dir > 0 ? '\uffff' : '');
+    if (k === 'cert') return r.cert;
+    if (k === 'n') return r.claims.length;
+    if (k === 'last') return r.last || '';
+    if (k.charAt(0) === 'r') {                 // løb: ✅ (tjekket > bekræftet > plan > rygte) > gruppe-✓ > intet > ❌
+      var x = r.race[+k.slice(1)];
+      if (!x) return 0;
+      if (x.group) return 5;
+      var c = (x.checked ? 4 : x.cert);
+      return x.v ? 10 + c : -10 + c;
+    }
+    return 0;
+  }
+
   function draw() {
     var q = KM.norm($('q').value), race = $('race').value, minc = +$('minc').value;
     var rows = perRider().filter(function (r) {
@@ -150,12 +171,22 @@
       if (race !== '' && !r.race[+race]) return false;
       if (Math.min(r.cert, 3) < minc) return false;
       return true;
-    }).sort(function (a, b) { return (rider(a.id).cat || 9) - (rider(b.id).cat || 9) || b.last.localeCompare(a.last); });
+    });
+    var sk = SORT.key, dir = SORT.dir, kv = function (r) { return sortVal(r, sk); };
+    rows.sort(function (a, b) {
+      var x = kv(a), y = kv(b), d = typeof x === 'string' ? x.localeCompare(y, 'da') : x - y;
+      return dir * d || (rider(a.id).cat || 9) - (rider(b.id).cat || 9) || b.last.localeCompare(a.last);
+    });
     $('nShown').textContent = rows.length + ' ryttere';
     var B = KM.blocks(), isB = function (i) { return B.some(function (b) { return b.start === i; }) ? ' bl' : ''; };
-    var h = '<thead><tr><th class="l stick">Rytter</th><th>Kat</th><th class="l">Hold</th>' + KM.races.map(function (r, i) {
-      return '<th class="c' + isB(i) + '" title="' + esc(r.name) + '">' + esc(r.short) + '</th>'; }).join('') +
-      '<th class="l">Rolle</th><th class="l">Sikkerhed</th><th>Meldinger</th><th>Seneste</th></tr></thead><tbody>';
+    var th = function (k, label, cls, tip) {
+      var on = sk === k;
+      return '<th class="sort' + (cls ? ' ' + cls : '') + (on ? ' sorted' : '') + '" data-k="' + k + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' +
+        label + (on ? (dir > 0 ? ' ▲' : ' ▼') : '') + '</th>';
+    };
+    var h = '<thead><tr>' + th('name', 'Rytter', 'l stick') + th('cat', 'Kat') + th('team', 'Hold', 'l') + KM.races.map(function (r, i) {
+      return th('r' + i, esc(r.short), 'c' + isB(i), r.name + ' — klik for at sortere: kører (sikreste først) → nævnt i gruppe → intet → kører ikke'); }).join('') +
+      th('role', 'Rolle', 'l') + th('cert', 'Sikkerhed', 'l') + th('n', 'Meldinger') + th('last', 'Seneste') + '</tr></thead><tbody>';
     rows.forEach(function (r) {
       var rr = rider(r.id), best = r.cert >= 4 ? '<span class="badge bk">Tjekket</span>' : '<span class="badge ' + CL[r.cert] + '">' +
         ({ 3: 'Bekræftet', 2: 'Plan / udtalt', 1: 'Forventet / rygte' })[r.cert] + '</span>';
@@ -171,6 +202,14 @@
     if (!rows.length) h += '<tr><td class="l" colspan="' + (KM.R + 7) + '">Ingen meldinger matcher filtrene.</td></tr>';
     $('hkTbl').innerHTML = h + '</tbody>';
     KM.stickHead($('hkTbl'));
+    $('hkTbl').querySelectorAll('th.sort').forEach(function (t) {
+      t.addEventListener('click', function () {
+        var k = t.dataset.k;
+        if (SORT.key === k) SORT.dir = -SORT.dir;
+        else SORT = { key: k, dir: (k === 'name' || k === 'team' || k === 'role' || k === 'cat') ? 1 : -1 };
+        draw();
+      });
+    });
     BY = {}; rows.forEach(function (r) { BY[r.id] = r; });
     $('hkTbl').querySelectorAll('tr.main').forEach(function (tr) {
       tr.addEventListener('click', function (e) {
